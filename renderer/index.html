@@ -1,0 +1,1664 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>啃书标记本 · 小说阅读与标记</title>
+<meta name="app-version" content="1.3.0">
+<style>
+:root{
+  --bg:#f5f1e8; --panel:#fffdf8; --panel2:#f0ebe0; --ink:#2b2620; --ink-soft:#7d7469; --line:#e4dccd;
+  --accent:#b8623a; --accent-2:#8c4a2c; --accent-bg:#f7e7db;
+  --hl-good:#2e9e63; --hl-bad:#d9534f; --hl-quote:#c98f14; --hl-foreshadow:#7c5cd6; --hl-ooc:#e07a3f; --hl-pacing:#3c8dbb;
+  --fs:18px; --lh:1.95;
+  --shadow:0 8px 30px rgba(70,45,20,.14);
+  --radius:14px;
+}
+body[data-theme="night"]{
+  --bg:#15171b; --panel:#1d2026; --panel2:#252a32; --ink:#d8d4cb; --ink-soft:#8e8a82; --line:#2c323b;
+  --accent:#e08b5f; --accent-2:#f3b090; --accent-bg:#33251e;
+  --hl-good:#54cd90; --hl-bad:#f47b76; --hl-quote:#e8b84a; --hl-foreshadow:#ac8ff5; --hl-ooc:#f09a5f; --hl-pacing:#62b4dc;
+  --shadow:0 8px 30px rgba(0,0,0,.55);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+  background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased; overflow:hidden;
+}
+#app{height:100vh; height:100dvh; display:flex; flex-direction:column; position:relative}
+button{font-family:inherit}
+::selection{background:rgba(184,98,58,.28)}
+
+/* ---------- 通用 ---------- */
+.view{display:none; flex:1; min-height:0; flex-direction:column}
+.view.active{display:flex}
+.btn{
+  border:1px solid var(--line); background:var(--panel); color:var(--ink);
+  height:34px; padding:0 12px; border-radius:9px; font-size:13px; line-height:1;
+  cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:.15s; white-space:nowrap;
+}
+.btn:hover{border-color:var(--accent); color:var(--accent)}
+.btn.primary{background:var(--accent); color:#fff; border-color:var(--accent)}
+.btn.primary:hover{background:var(--accent-2); border-color:var(--accent-2); color:#fff}
+.btn.danger:hover{border-color:#d9534f; color:#d9534f}
+.btn:disabled{opacity:.35; cursor:not-allowed}
+.btn.icon{width:34px; padding:0; justify-content:center; font-size:14px}
+.topbar{
+  flex:0 0 auto; display:flex; align-items:center; gap:10px; height:58px; padding:0 16px;
+  background:var(--panel); border-bottom:1px solid var(--line); position:relative; z-index:20;
+}
+.brand{font-weight:800; font-size:17px; letter-spacing:.3px; display:flex; align-items:center; gap:8px}
+.brand .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);display:inline-block}
+.spacer{flex:1}
+.banner{
+  margin:12px 16px 0; padding:10px 14px; border-radius:10px; font-size:12.5px; line-height:1.6;
+  background:#fdf1d6; color:#7a5a12; border:1px solid #f0dcae; display:none;
+}
+body[data-theme="night"] .banner{background:#33291a; color:#e2c07a; border-color:#4a3b22}
+.banner.show{display:block}
+
+/* ---------- 书架 ---------- */
+.shelf-body{flex:1; overflow-y:auto; padding:18px 16px 60px; max-width:1180px; margin:0 auto; width:100%}
+.dropzone{
+  display:block; border:2px dashed var(--line); border-radius:18px; padding:26px 18px; text-align:center;
+  cursor:pointer; transition:.2s; background:var(--panel); user-select:none;
+}
+.dropzone:hover,.dropzone.dragover{border-color:var(--accent); background:var(--accent-bg)}
+.dropzone .dz-icon{font-size:30px; line-height:1}
+.dropzone .dz-title{font-size:15px; font-weight:700; margin-top:8px}
+.dropzone .dz-sub{font-size:12.5px; color:var(--ink-soft); margin-top:5px; line-height:1.6}
+.book-list{display:grid; grid-template-columns:repeat(auto-fill,minmax(272px,1fr)); gap:14px; margin-top:18px}
+.book-card{
+  background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px 16px 14px;
+  cursor:pointer; transition:.18s; display:flex; flex-direction:column; gap:10px; position:relative;
+}
+.book-card:hover{transform:translateY(-2px); box-shadow:var(--shadow); border-color:var(--accent)}
+.book-card .bc-title{font-size:16px; font-weight:700; line-height:1.45; padding-right:26px; word-break:break-all}
+.book-card .bc-meta{font-size:12px; color:var(--ink-soft); display:flex; gap:10px; flex-wrap:wrap}
+.book-card .bc-meta b{color:var(--accent); font-weight:600}
+.bc-progress{height:5px; border-radius:4px; background:var(--panel2); overflow:hidden}
+.bc-progress i{display:block; height:100%; background:linear-gradient(90deg,var(--accent),#e0a06a); border-radius:4px}
+.bc-del{
+  position:absolute; top:10px; right:10px; width:24px; height:24px; border-radius:7px; border:none;
+  background:transparent; color:var(--ink-soft); cursor:pointer; font-size:14px; line-height:1; opacity:0; transition:.15s;
+}
+.book-card:hover .bc-del{opacity:.7}
+.bc-del:hover{background:rgba(217,83,79,.14); color:#d9534f; opacity:1}
+.empty{
+  margin-top:26px; text-align:center; color:var(--ink-soft); font-size:13.5px; padding:24px;
+  border:1px dashed var(--line); border-radius:14px;
+}
+
+/* ---------- 阅读器 ---------- */
+.readbar{
+  flex:0 0 auto; display:flex; align-items:center; gap:8px; height:56px; padding:0 12px;
+  background:var(--panel); border-bottom:1px solid var(--line); position:relative; z-index:20;
+}
+.rc-info{min-width:0; display:flex; flex-direction:column; justify-content:center}
+.rc-title{font-size:14.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:34vw}
+.rc-sub{font-size:11.5px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:34vw}
+.reader{flex:1; overflow-y:auto; background:var(--bg); position:relative}
+.chapter-wrap{max-width:780px; margin:0 auto; padding:30px 30px 90px}
+.chapter-title{font-size:calc(var(--fs) * 1.3); margin:6px 0 8px; font-weight:800; line-height:1.45; letter-spacing:.5px}
+.chapter-meta{font-size:12.5px; color:var(--ink-soft); margin:0 0 24px; letter-spacing:.3px}
+.chapter-text{
+  font-family:"Songti SC","Noto Serif SC","Source Han Serif SC",Georgia,"Times New Roman",serif;
+  font-size:var(--fs); line-height:var(--lh); white-space:pre-wrap; word-break:break-word;
+  color:var(--ink); user-select:text; -webkit-user-select:text;
+}
+.chapter-nav{
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  margin-top:52px; padding-top:22px; border-top:1px dashed var(--line); font-size:13px; color:var(--ink-soft);
+}
+.hl{border-radius:3px; cursor:pointer; padding:1px 0; background:rgba(0,0,0,.07);
+  background:color-mix(in srgb, var(--c) 20%, transparent);
+  box-shadow:inset 0 -2px 0 var(--c);
+  transition:background .15s;
+}
+.hl:hover{background:color-mix(in srgb, var(--c) 34%, transparent)}
+.hl-good{--c:var(--hl-good)}
+.hl-bad{--c:var(--hl-bad)}
+.hl-quote{--c:var(--hl-quote)}
+.hl-foreshadow{--c:var(--hl-foreshadow)}
+.hl-ooc{--c:var(--hl-ooc)}
+.hl-pacing{--c:var(--hl-pacing)}
+
+/* ---------- 抽屉 ---------- */
+.backdrop{position:fixed; inset:0; background:rgba(20,15,10,.38); opacity:0; pointer-events:none; transition:.25s; z-index:60}
+.backdrop.show{opacity:1; pointer-events:auto}
+.drawer{
+  position:fixed; top:0; left:0; bottom:0; width:330px; max-width:86vw; background:var(--panel);
+  border-right:1px solid var(--line); box-shadow:var(--shadow); transform:translateX(-102%);
+  transition:transform .26s cubic-bezier(.4,0,.2,1); z-index:70; display:flex; flex-direction:column;
+}
+.drawer.open{transform:none}
+.drawer-head{display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line)}
+.drawer-tabs{display:flex; gap:4px; flex:1; background:var(--panel2); padding:3px; border-radius:10px}
+.tab{flex:1; padding:7px 8px; border-radius:8px; font-size:13px; cursor:pointer; color:var(--ink-soft); text-align:center; border:none; background:transparent; transition:.15s}
+.tab.active{background:var(--panel); color:var(--accent); font-weight:700; box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.drawer-body{flex:1; overflow-y:auto; padding:8px}
+.toc-item{display:flex; align-items:center; gap:9px; padding:9px 10px; border-radius:9px; cursor:pointer; font-size:13.5px; line-height:1.45}
+.toc-item:hover{background:var(--panel2)}
+.toc-item.active{background:var(--accent-bg); color:var(--accent); font-weight:700}
+.toc-idx{font-size:11px; color:var(--ink-soft); min-width:22px; text-align:right; font-variant-numeric:tabular-nums}
+.toc-title{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.toc-badge{font-size:11px; background:var(--accent); color:#fff; border-radius:9px; padding:1px 6px; font-weight:600}
+.toc-count{font-size:11px; color:var(--ink-soft); flex:0 0 auto; font-variant-numeric:tabular-nums; margin-left:4px; white-space:nowrap}
+.cmark-item{padding:10px; border-radius:10px; border:1px solid var(--line); margin-bottom:8px; cursor:pointer; transition:.15s; background:var(--bg)}
+.cmark-item:hover{border-color:var(--accent)}
+.cmark-head{display:flex; align-items:center; gap:6px; font-size:11.5px; margin-bottom:6px}
+.cmark-text{font-size:13px; line-height:1.6; color:var(--ink); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden}
+.cmark-note{font-size:12px; color:var(--ink-soft); margin-top:5px; padding-left:7px; border-left:2px solid var(--accent); line-height:1.5}
+.badge{display:inline-flex; align-items:center; gap:3px; padding:2px 8px; border-radius:20px; font-size:11.5px; font-weight:600; white-space:nowrap;
+  color:var(--c); background:color-mix(in srgb, var(--c) 14%, transparent); border:1px solid color-mix(in srgb, var(--c) 34%, transparent)}
+
+/* ---------- 标记浮窗 ---------- */
+.popover{
+  position:fixed; z-index:120; width:344px; max-width:calc(100vw - 20px); background:var(--panel);
+  border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:12px; display:none;
+}
+.popover.show{display:block; animation:pop .16s ease}
+@keyframes pop{from{opacity:0; transform:translateY(6px) scale(.98)} to{opacity:1; transform:none}}
+.pop-quote{
+  font-size:12.5px; line-height:1.6; color:var(--ink-soft); background:var(--panel2); border-radius:9px;
+  padding:8px 10px; margin-bottom:10px; max-height:76px; overflow-y:auto; border-left:3px solid var(--accent);
+  font-family:"Songti SC","Noto Serif SC",Georgia,serif;
+}
+.pop-tags{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px}
+.chip{
+  display:inline-flex; align-items:center; gap:4px; padding:5px 10px; border-radius:20px; border:1px solid var(--line);
+  font-size:12px; cursor:pointer; background:transparent; color:var(--ink); transition:.15s; line-height:1.2;
+}
+.chip:hover{border-color:var(--c)}
+.chip.sel{border-color:var(--c); color:var(--c); font-weight:700; background:color-mix(in srgb, var(--c) 15%, transparent)}
+.pop-note{
+  width:100%; resize:none; height:62px; font-size:13px; line-height:1.5; padding:8px 10px;
+  border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); outline:none; font-family:inherit;
+}
+.pop-note:focus{border-color:var(--accent)}
+.pop-actions{display:flex; align-items:center; gap:8px; margin-top:10px}
+.pop-actions .spacer{flex:1}
+
+/* ---------- 标记整理区 ---------- */
+.marks-body{flex:1; overflow-y:auto; padding:18px 16px 70px; max-width:1000px; margin:0 auto; width:100%}
+.stat-row{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px}
+.stat-chip{
+  display:inline-flex; align-items:center; gap:6px; padding:8px 13px; border-radius:12px; border:1px solid var(--line);
+  background:var(--panel); cursor:pointer; font-size:13px; transition:.15s; color:var(--ink);
+}
+.stat-chip:hover{border-color:var(--c)}
+.stat-chip.active{border-color:var(--c); background:color-mix(in srgb, var(--c) 15%, transparent); color:var(--c); font-weight:700}
+.stat-chip .n{font-size:15px; font-weight:800; color:var(--c); font-variant-numeric:tabular-nums}
+.filter-row{display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap}
+.filter-row input{flex:1; min-width:180px}
+.filter-row select, .topbar select{
+  background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:9px; height:34px;
+  padding:0 8px; font-size:13px; outline:none; font-family:inherit;
+}
+.filter-row input{
+  height:34px; padding:0 12px; border-radius:9px; border:1px solid var(--line); background:var(--panel);
+  color:var(--ink); font-size:13px; outline:none; font-family:inherit;
+}
+.filter-row input:focus, .filter-row select:focus, .topbar select:focus{border-color:var(--accent)}
+.group-title{
+  font-size:13px; font-weight:800; color:var(--accent); margin:22px 0 10px; display:flex; align-items:center; gap:8px;
+}
+.group-title::after{content:""; flex:1; height:1px; background:var(--line)}
+.mark-card{
+  background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:13px 15px; margin-bottom:10px;
+  transition:.15s;
+}
+.mark-card:hover{border-color:var(--accent); box-shadow:0 3px 14px rgba(70,45,20,.08)}
+.mc-head{display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:11.5px; color:var(--ink-soft); margin-bottom:8px}
+.mc-head .bc-name{font-weight:600; color:var(--ink-soft)}
+.mc-time{margin-left:auto; font-variant-numeric:tabular-nums}
+.mc-text{
+  font-size:14.5px; line-height:1.75; color:var(--ink); padding-left:10px; border-left:3px solid var(--c,var(--line));
+  font-family:"Songti SC","Noto Serif SC",Georgia,serif; word-break:break-word; white-space:pre-wrap;
+}
+.mc-note{font-size:13px; color:var(--ink-soft); margin-top:8px; padding-left:10px; white-space:pre-wrap; word-break:break-word}
+.mc-note b{color:var(--accent); font-weight:600}
+.mc-actions{display:flex; gap:6px; margin-top:10px; justify-content:flex-end}
+.mc-actions .btn{height:28px; font-size:12px; padding:0 10px; border-radius:8px}
+.mc-empty{text-align:center; color:var(--ink-soft); font-size:13.5px; padding:40px 12px; border:1px dashed var(--line); border-radius:14px}
+
+/* ---------- 确认弹窗 ---------- */
+.modal-mask{position:fixed; inset:0; background:rgba(20,15,10,.45); display:none; align-items:center; justify-content:center; z-index:200}
+.modal-mask.show{display:flex}
+.modal{background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px; width:min(360px,86vw); box-shadow:var(--shadow)}
+.modal-msg{font-size:14px; line-height:1.7; margin-bottom:16px; white-space:pre-line; color:var(--ink)}
+.modal-actions{display:flex; justify-content:flex-end; gap:8px}
+.btn.danger-solid{background:#d9534f; border-color:#d9534f; color:#fff}
+.btn.danger-solid:hover{background:#c0392b; border-color:#c0392b; color:#fff}
+
+/* ---------- toast ---------- */
+.toast{
+  position:fixed; left:50%; bottom:42px; transform:translate(-50%,12px); background:rgba(32,26,20,.92); color:#fff;
+  padding:9px 18px; border-radius:22px; font-size:13px; opacity:0; transition:.25s; z-index:300; pointer-events:none;
+  box-shadow:0 6px 20px rgba(0,0,0,.25); max-width:80vw; text-align:center;
+}
+.toast.show{opacity:1; transform:translate(-50%,0)}
+
+/* ---------- 响应式 ---------- */
+@media (max-width:820px){
+  .hide-sm{display:none !important}
+  .readbar{padding:0 8px; gap:5px}
+  .rc-title,.rc-sub{max-width:26vw}
+  .chapter-wrap{padding:22px 18px 70px}
+  .topbar{padding:0 10px; gap:6px}
+  .btn{padding:0 9px; font-size:12.5px}
+  .btn.icon{width:32px; height:32px}
+  .marks-body{padding:14px 10px 60px}
+  .shelf-body{padding:14px 10px 60px}
+  .book-list{grid-template-columns:1fr}
+  .mc-time{margin-left:0; width:100%}
+}
+</style>
+</head>
+<body data-theme="paper">
+<div id="app">
+
+  <!-- ============ 书架 ============ -->
+  <section class="view active" id="viewShelf">
+    <header class="topbar">
+      <div class="brand"><span class="dot"></span>啃书标记本</div>
+      <div class="spacer"></div>
+      <button class="btn" id="btnMarksShelf" title="整理我做过的所有标记">⭐ <span class="hide-sm">标记整理</span></button>
+      <button class="btn hide-sm" id="btnExportAll" title="把书和标记一起导出备份">⤓ 备份</button>
+      <button class="btn" id="btnUpdate" style="display:none" title="选择更新包，更新到新版本">🔄 <span class="hide-sm">更新</span></button>
+      <button class="btn hide-sm" id="btnImportAll" title="从备份文件恢复">⤒ 恢复</button>
+      <button class="btn icon" id="btnThemeShelf" title="切换主题">🌙</button>
+    </header>
+    <div class="banner" id="storageBanner"></div>
+    <div class="shelf-body">
+      <label class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" accept=".txt,text/plain" multiple hidden>
+        <div class="dz-icon">📥</div>
+        <div class="dz-title">点击上传，或把 txt 拖进来</div>
+        <div class="dz-sub">支持一次传多本 · 自动识别 UTF-8 / GBK 编码 · 自动分章节 · 数据只保存在你这台设备上</div>
+      </label>
+      <div class="book-list" id="bookList"></div>
+    </div>
+  </section>
+
+  <!-- ============ 阅读 ============ -->
+  <section class="view" id="viewRead">
+    <header class="readbar">
+      <button class="btn icon" id="btnBack" title="返回书架">←</button>
+      <div class="rc-info">
+        <div class="rc-title" id="rcTitle">—</div>
+        <div class="rc-sub" id="rcSub">—</div>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn" id="btnToc" title="目录">☰ <span class="hide-sm">目录</span></button>
+      <button class="btn" id="btnMarksView" title="标记整理">⭐ <span class="hide-sm">标记整理</span></button>
+      <button class="btn icon" id="btnFontDec" title="缩小字号">A−</button>
+      <button class="btn icon" id="btnFontInc" title="放大字号">A+</button>
+      <button class="btn icon" id="btnTheme" title="切换主题">🌙</button>
+    </header>
+    <div class="reader" id="readerScroll">
+      <div class="chapter-wrap">
+        <h1 class="chapter-title" id="chapterTitle"></h1>
+        <div class="chapter-meta" id="chapterMeta"></div>
+        <div class="chapter-text" id="chapterText"></div>
+        <div class="chapter-nav">
+          <button class="btn" id="btnPrev">← 上一章</button>
+          <span id="navInfo"></span>
+          <button class="btn" id="btnNext">下一章 →</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 标记整理 ============ -->
+  <section class="view" id="viewMarks">
+    <header class="topbar">
+      <button class="btn icon" id="btnMarksBack" title="返回">←</button>
+      <div class="brand" style="font-size:15.5px">⭐ 标记整理</div>
+      <div class="spacer"></div>
+      <select id="markScope" title="范围"></select>
+      <button class="btn" id="btnExportMd" title="导出整理稿">⤓ <span class="hide-sm">Markdown</span></button>
+      <button class="btn hide-sm" id="btnExportCsv" title="导出表格">⤓ CSV</button>
+      <button class="btn hide-sm" id="btnCopyMd" title="复制整理稿到剪贴板">📋 复制</button>
+    </header>
+    <div class="marks-body">
+      <div class="stat-row" id="statRow"></div>
+      <div class="filter-row">
+        <input id="markSearch" type="text" placeholder="搜索摘录或想法…">
+        <select id="markSort">
+          <option value="new">最新优先</option>
+          <option value="old">最早优先</option>
+          <option value="chapter">按章节顺序</option>
+          <option value="tag">按标签归类</option>
+        </select>
+      </div>
+      <div id="markList"></div>
+    </div>
+  </section>
+
+</div>
+
+<!-- 目录 / 本章标记 抽屉 -->
+<div class="backdrop" id="backdrop"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <div class="drawer-tabs">
+      <button class="tab active" data-tab="toc">目录</button>
+      <button class="tab" data-tab="cmarks">本章标记</button>
+    </div>
+    <button class="btn icon" id="btnDrawerClose" title="关闭">✕</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<!-- 标记浮窗 -->
+<div class="popover" id="popover">
+  <div class="pop-quote" id="popQuote"></div>
+  <div class="pop-tags" id="popTags"></div>
+  <textarea class="pop-note" id="popNote" placeholder="写下你的想法（可选）…"></textarea>
+  <div class="pop-actions">
+    <button class="btn danger" id="popDelete" style="display:none">删除</button>
+    <span class="spacer"></span>
+    <button class="btn" id="popCancel">取消</button>
+    <button class="btn primary" id="popSave">记下</button>
+  </div>
+</div>
+
+<div class="modal-mask" id="confirmMask">
+  <div class="modal">
+    <div class="modal-msg" id="confirmMsg"></div>
+    <div class="modal-actions">
+      <button class="btn" id="confirmCancel">取消</button>
+      <button class="btn danger-solid" id="confirmOk">删除</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+(function(){
+'use strict';
+
+/* ================= 常量 & 工具 ================= */
+var TAGS = [
+  { key:'good',       label:'写得好', emoji:'👍', varName:'--hl-good' },
+  { key:'bad',        label:'写得差', emoji:'👎', varName:'--hl-bad' },
+  { key:'quote',      label:'金句',   emoji:'✨', varName:'--hl-quote' },
+  { key:'foreshadow', label:'伏笔',   emoji:'🧩', varName:'--hl-foreshadow' },
+  { key:'ooc',        label:'人设崩', emoji:'😵', varName:'--hl-ooc' },
+  { key:'pacing',     label:'节奏好', emoji:'⚡', varName:'--hl-pacing' }
+];
+var TAG_MAP = {};
+TAGS.forEach(function(t){ TAG_MAP[t.key] = t; });
+
+function $(s, el){ return (el||document).querySelector(s); }
+function $$(s, el){ return Array.prototype.slice.call((el||document).querySelectorAll(s)); }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function esc(s){
+  return String(s==null?'':s).replace(/[&<>"']/g, function(c){
+    return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+  });
+}
+function pad2(n){ return n<10 ? '0'+n : ''+n; }
+function fmtTime(ts){
+  var d = new Date(ts||Date.now());
+  return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+' '+pad2(d.getHours())+':'+pad2(d.getMinutes());
+}
+function sanitizeFilename(s){
+  return String(s).replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,50) || 'book';
+}
+function safeScrollIntoView(el, opts){
+  if (!el) return;
+  try { if (typeof el.scrollIntoView === 'function') el.scrollIntoView(opts || { block:'center' }); } catch(e){}
+}
+
+function tagVar(key){
+  var t = TAG_MAP[key] || TAGS[0];
+  return t.varName;
+}
+
+var confirmResolve = null;
+function askConfirm(msg, okText){
+  return new Promise(function(resolve){
+    confirmResolve = resolve;
+    $('#confirmMsg').textContent = msg;
+    $('#confirmOk').textContent = okText || '确定';
+    $('#confirmMask').classList.add('show');
+  });
+}
+function settleConfirm(v){
+  var mask = $('#confirmMask');
+  if (!mask.classList.contains('show')) return;
+  mask.classList.remove('show');
+  var r = confirmResolve; confirmResolve = null;
+  if (r) r(v);
+}
+
+var toastTimer = null;
+function toast(msg){
+  var el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2000);
+}
+
+function download(filename, content, mime){
+  var blob = new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ a.remove(); URL.revokeObjectURL(url); }, 800);
+}
+
+/* ================= 存储层（IndexedDB → localStorage → 内存） ================= */
+var Store = {
+  mode: 'mem',
+  db: null,
+  mem: { books: [], marks: [], contents: {} },
+
+  init: function(){
+    var self = this;
+    return new Promise(function(resolve){
+      if (typeof indexedDB === 'undefined'){ return self.fallback(resolve); }
+      var done = false;
+      var req;
+      try { req = indexedDB.open('novelMarkerDB', 1); }
+      catch(e){ return self.fallback(resolve); }
+      req.onupgradeneeded = function(){
+        var db = req.result;
+        if (!db.objectStoreNames.contains('books')) db.createObjectStore('books', { keyPath:'id' });
+        if (!db.objectStoreNames.contains('marks')) db.createObjectStore('marks', { keyPath:'id' });
+        if (!db.objectStoreNames.contains('contents')) db.createObjectStore('contents', { keyPath:'bookId' });
+      };
+      req.onsuccess = function(){
+        if (done) { try { req.result.close(); } catch(e){} return; }
+        done = true;
+        self.db = req.result;
+        self.mode = 'idb';
+        resolve();
+      };
+      req.onerror = function(){ if (!done){ done = true; self.fallback(resolve); } };
+      req.onblocked = function(){ if (!done){ done = true; self.fallback(resolve); } };
+      setTimeout(function(){ if (!done){ done = true; self.fallback(resolve); } }, 2500);
+    });
+  },
+  fallback: function(resolve){
+    try {
+      localStorage.setItem('__nr_t', '1');
+      localStorage.removeItem('__nr_t');
+      this.mode = 'ls';
+    } catch(e){ this.mode = 'mem'; }
+    resolve();
+  },
+
+  idbAll: function(store){
+    var self = this;
+    return new Promise(function(res, rej){
+      try{
+        var r = self.db.transaction(store, 'readonly').objectStore(store).getAll();
+        r.onsuccess = function(){ res(r.result || []); };
+        r.onerror = function(){ rej(r.error); };
+      }catch(e){ rej(e); }
+    });
+  },
+  idbGet: function(store, key){
+    var self = this;
+    return new Promise(function(res, rej){
+      try{
+        var r = self.db.transaction(store, 'readonly').objectStore(store).get(key);
+        r.onsuccess = function(){ res(r.result); };
+        r.onerror = function(){ rej(r.error); };
+      }catch(e){ rej(e); }
+    });
+  },
+  idbPut: function(store, val){
+    var self = this;
+    return new Promise(function(res, rej){
+      try{
+        var r = self.db.transaction(store, 'readwrite').objectStore(store).put(val);
+        r.onsuccess = function(){ res(); };
+        r.onerror = function(){ rej(r.error); };
+      }catch(e){ rej(e); }
+    });
+  },
+  idbDel: function(store, key){
+    var self = this;
+    return new Promise(function(res, rej){
+      try{
+        var r = self.db.transaction(store, 'readwrite').objectStore(store).delete(key);
+        r.onsuccess = function(){ res(); };
+        r.onerror = function(){ rej(r.error); };
+      }catch(e){ rej(e); }
+    });
+  },
+
+  lsGet: function(k, def){
+    try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch(e){ return def; }
+  },
+  lsSet: function(k, v){
+    localStorage.setItem(k, JSON.stringify(v));
+  },
+
+  getBooks: function(){
+    if (this.mode === 'idb') return this.idbAll('books');
+    if (this.mode === 'ls') return Promise.resolve(this.lsGet('nr_books', []));
+    return Promise.resolve(this.mem.books.slice());
+  },
+  putBook: function(b){
+    if (this.mode === 'idb') return this.idbPut('books', b);
+    if (this.mode === 'ls'){
+      var arr = this.lsGet('nr_books', []);
+      var i = -1;
+      for (var k=0;k<arr.length;k++) if (arr[k].id === b.id) i = k;
+      if (i >= 0) arr[i] = b; else arr.push(b);
+      try { this.lsSet('nr_books', arr); } catch(e){ toast('本地存储空间不足，进度可能没保存上'); }
+      return Promise.resolve();
+    }
+    var j = -1;
+    for (var n=0;n<this.mem.books.length;n++) if (this.mem.books[n].id === b.id) j = n;
+    if (j >= 0) this.mem.books[j] = b; else this.mem.books.push(b);
+    return Promise.resolve();
+  },
+  delBook: function(id){
+    if (this.mode === 'idb') return this.idbDel('books', id);
+    if (this.mode === 'ls'){
+      this.lsSet('nr_books', this.lsGet('nr_books', []).filter(function(b){ return b.id !== id; }));
+      return Promise.resolve();
+    }
+    this.mem.books = this.mem.books.filter(function(b){ return b.id !== id; });
+    return Promise.resolve();
+  },
+
+  getContent: function(bookId){
+    if (this.mode === 'idb'){
+      return this.idbGet('contents', bookId).then(function(r){ return r ? r.chapters : null; });
+    }
+    if (this.mode === 'ls'){
+      var r = this.lsGet('nr_c_' + bookId, null);
+      return Promise.resolve(r ? r.chapters : null);
+    }
+    var m = this.mem.contents[bookId];
+    return Promise.resolve(m ? m.chapters : null);
+  },
+  putContent: function(bookId, chapters){
+    if (this.mode === 'idb') return this.idbPut('contents', { bookId: bookId, chapters: chapters });
+    if (this.mode === 'ls'){
+      try { this.lsSet('nr_c_' + bookId, { bookId: bookId, chapters: chapters }); }
+      catch(e){ return Promise.reject(new Error('这本书太大，浏览器本地存储放不下')); }
+      return Promise.resolve();
+    }
+    this.mem.contents[bookId] = { bookId: bookId, chapters: chapters };
+    return Promise.resolve();
+  },
+  delContent: function(bookId){
+    if (this.mode === 'idb') return this.idbDel('contents', bookId);
+    if (this.mode === 'ls'){
+      try { localStorage.removeItem('nr_c_' + bookId); } catch(e){}
+      return Promise.resolve();
+    }
+    delete this.mem.contents[bookId];
+    return Promise.resolve();
+  },
+
+  getMarks: function(){
+    if (this.mode === 'idb') return this.idbAll('marks');
+    if (this.mode === 'ls') return Promise.resolve(this.lsGet('nr_marks', []));
+    return Promise.resolve(this.mem.marks.slice());
+  },
+  putMark: function(m){
+    if (this.mode === 'idb') return this.idbPut('marks', m);
+    if (this.mode === 'ls'){
+      var arr = this.lsGet('nr_marks', []);
+      var i = -1;
+      for (var k=0;k<arr.length;k++) if (arr[k].id === m.id) i = k;
+      if (i >= 0) arr[i] = m; else arr.push(m);
+      try { this.lsSet('nr_marks', arr); } catch(e){}
+      return Promise.resolve();
+    }
+    var j = -1;
+    for (var n=0;n<this.mem.marks.length;n++) if (this.mem.marks[n].id === m.id) j = n;
+    if (j >= 0) this.mem.marks[j] = m; else this.mem.marks.push(m);
+    return Promise.resolve();
+  },
+  delMark: function(id){
+    if (this.mode === 'idb') return this.idbDel('marks', id);
+    if (this.mode === 'ls'){
+      this.lsSet('nr_marks', this.lsGet('nr_marks', []).filter(function(m){ return m.id !== id; }));
+      return Promise.resolve();
+    }
+    this.mem.marks = this.mem.marks.filter(function(m){ return m.id !== id; });
+    return Promise.resolve();
+  }
+};
+
+/* ================= 全局状态 ================= */
+var state = {
+  books: [],      // 只存元信息
+  marks: [],      // 全部标记
+  book: null,     // 当前打开的书（含 chapters）
+  bookId: null,
+  chapterIndex: 0,
+  view: 'shelf',
+  filterTag: 'all'
+};
+
+/* ================= 文本处理 ================= */
+function decodeBuffer(buf){
+  var bytes = new Uint8Array(buf);
+  if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF)
+    return new TextDecoder('utf-8').decode(bytes.subarray(3));
+  if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE)
+    return new TextDecoder('utf-16le').decode(bytes.subarray(2));
+  if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF)
+    return new TextDecoder('utf-16be').decode(bytes.subarray(2));
+  try { return new TextDecoder('utf-8', { fatal:true }).decode(bytes); } catch(e){}
+  try { return new TextDecoder('gb18030', { fatal:true }).decode(bytes); } catch(e){}
+  try { return new TextDecoder('big5', { fatal:true }).decode(bytes); } catch(e){}
+  return new TextDecoder('gb18030').decode(bytes);
+}
+
+function cleanText(raw){
+  var t = raw.replace(/\r\n?/g, '\n');
+  t = t.replace(/\uFEFF/g, '');
+  t = t.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+  return t;
+}
+
+function countChars(t){ return t.replace(/\s/g, '').length; }
+// 章节字数（缓存到章节对象上，避免每次重算）
+function chapterWords(ch){
+  if (typeof ch._w !== 'number') ch._w = ch.text.replace(/\s/g, '').length;
+  return ch._w;
+}
+
+var HEAD_RE = /^(?:正文\s*)?(?:第\s*[0-9０-９零〇一二三四五六七八九十百千万两]{1,12}\s*[章节回卷幕部篇集]|序章|序言|楔子|引子|前言|尾声|后记|番外|Chapter\s*\d+)/i;
+
+function splitChapters(text){
+  var lines = text.split('\n');
+  var raw = [];
+  var cur = { title:'开篇', lines:[] };
+  var found = 0;
+
+  for (var i=0;i<lines.length;i++){
+    var line = lines[i];
+    var t = line.trim();
+    if (t && t.length <= 50 && HEAD_RE.test(t)){
+      raw.push({ title:cur.title, text:cur.lines.join('\n') });
+      cur = { title:t, lines:[] };
+      found++;
+    } else {
+      cur.lines.push(line);
+    }
+  }
+  raw.push({ title:cur.title, text:cur.lines.join('\n') });
+
+  var chapters = [];
+  for (var j=0;j<raw.length;j++){
+    var title = (raw[j].title || '未命名').replace(/\s+/g,' ').trim().slice(0,80);
+    var body = raw[j].text.replace(/^\n+/,'').replace(/\s+$/,'');
+    if (body.trim().length > 0) chapters.push({ title:title, text:body });
+  }
+  if (!chapters.length) chapters = [{ title:'全文', text:text.trim() }];
+
+  // 完全没识别到章节标题：按篇幅硬切
+  if (found === 0 && chapters.length === 1 && chapters[0].text.length > 18000){
+    var whole = chapters[0].text;
+    var parts = [];
+    var PER = 12000, start = 0, n = 1;
+    while (start < whole.length){
+      var end = Math.min(whole.length, start + PER);
+      if (end < whole.length){
+        var nl = whole.lastIndexOf('\n', end);
+        if (nl > start + PER * 0.6) end = nl;
+      }
+      parts.push({ title:'第 ' + n + ' 段', text: whole.slice(start, end).trim() });
+      start = end; n++;
+    }
+    chapters = parts;
+  }
+  return chapters;
+}
+
+/* ================= 导入书籍 ================= */
+async function handleFiles(files){
+  if (!files || !files.length) return;
+  for (var i=0;i<files.length;i++){
+    var f = files[i];
+    try {
+      var buf = await f.arrayBuffer();
+      var text = cleanText(decodeBuffer(buf));
+      if (!text.trim()){ toast('「' + f.name + '」是空文件，跳过'); continue; }
+      var chapters = splitChapters(text);
+      var book = {
+        id: uid(),
+        title: (f.name || '未命名').replace(/\.txt$/i,'').slice(0,60) || '未命名',
+        fileName: f.name || '',
+        size: f.size || buf.byteLength,
+        charCount: countChars(text),
+        chapterCount: chapters.length,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        progress: null
+      };
+      await Store.putContent(book.id, chapters);
+      await Store.putBook(book);
+      state.books.push(book);
+      toast('已导入《' + book.title + '》· ' + chapters.length + ' 章');
+    } catch(err){
+      console.error(err);
+      toast('「' + (f.name||'文件') + '」导入失败：' + (err && err.message ? err.message : '未知错误'));
+    }
+  }
+  renderShelf();
+}
+
+async function deleteBook(id){
+  var meta = state.books.filter(function(b){ return b.id === id; })[0];
+  await Store.delBook(id);
+  await Store.delContent(id);
+  var ids = state.marks.filter(function(m){ return m.bookId === id; }).map(function(m){ return m.id; });
+  for (var i=0;i<ids.length;i++) await Store.delMark(ids[i]);
+  state.marks = state.marks.filter(function(m){ return m.bookId !== id; });
+  state.books = state.books.filter(function(b){ return b.id !== id; });
+  if (state.bookId === id){ state.bookId = null; state.book = null; }
+  renderShelf();
+  toast('《' + (meta ? meta.title : '') + '》已删除');
+}
+
+/* ================= 视图切换 ================= */
+var VIEWS = { shelf:'viewShelf', read:'viewRead', marks:'viewMarks' };
+function go(view){
+  state.view = view;
+  $$('.view').forEach(function(v){ v.classList.toggle('active', v.id === VIEWS[view]); });
+  closeDrawer();
+  closePopover();
+  if (view === 'shelf') renderShelf();
+  if (view === 'marks') renderMarksView();
+}
+
+/* ================= 书架 ================= */
+function renderShelf(){
+  var list = state.books.slice().sort(function(a,b){ return (b.updatedAt||0) - (a.updatedAt||0); });
+  var box = $('#bookList');
+  if (!list.length){
+    box.innerHTML = '<div class="empty">书架还空着，先上传一本 txt 吧 📚</div>';
+    return;
+  }
+  box.innerHTML = list.map(function(b){
+    var marks = state.marks.filter(function(m){ return m.bookId === b.id; }).length;
+    var total = b.chapterCount || 1;
+    var pct = 0;
+    if (b.progress) pct = Math.round(((b.progress.chapter||0) + (b.progress.ratio||0)) / total * 100);
+    pct = Math.max(0, Math.min(100, pct));
+    return '<div class="book-card" data-id="' + b.id + '">'
+      + '<button class="bc-del" data-act="del" title="删除这本书">✕</button>'
+      + '<div class="bc-title">' + esc(b.title) + '</div>'
+      + '<div class="bc-meta"><span>' + (b.charCount||0).toLocaleString() + ' 字</span><span>' + (b.chapterCount||0) + ' 章</span><span>标记 <b>' + marks + '</b></span></div>'
+      + '<div class="bc-progress"><i style="width:' + pct + '%"></i></div>'
+      + '<div class="bc-meta"><span>已读 ' + pct + '%</span><span>' + esc(fmtTime(b.updatedAt || b.createdAt)) + '</span></div>'
+      + '</div>';
+  }).join('');
+}
+
+/* ================= 打开书 & 渲染阅读 ================= */
+async function openBook(id){
+  var meta = state.books.filter(function(b){ return b.id === id; })[0];
+  if (!meta){ toast('找不到这本书'); return; }
+  var chapters = await Store.getContent(id);
+  if (!chapters || !chapters.length){ toast('这本书的正文读取失败'); return; }
+  state.bookId = id;
+  state.book = { id: meta.id, title: meta.title, chapters: chapters };
+  state.chapterIndex = (meta.progress && typeof meta.progress.chapter === 'number') ? meta.progress.chapter : 0;
+  if (state.chapterIndex < 0) state.chapterIndex = 0;
+  if (state.chapterIndex >= chapters.length) state.chapterIndex = chapters.length - 1;
+  go('read');
+  renderChapter(state.chapterIndex, true, true);
+  if (meta.progress && meta.progress.ratio){
+    requestAnimationFrame(function(){
+      var el = $('#readerScroll');
+      var max = el.scrollHeight - el.clientHeight;
+      el.scrollTop = Math.max(0, Math.min(max, meta.progress.ratio * max));
+    });
+  }
+}
+
+function updateReadBar(){
+  if (!state.book) return;
+  $('#rcTitle').textContent = state.book.title;
+  var ch = state.book.chapters[state.chapterIndex];
+  var c = state.marks.filter(function(m){
+    return m.bookId === state.bookId && m.chapterIndex === state.chapterIndex;
+  }).length;
+  $('#rcSub').textContent = (ch ? ch.title : '') + (c ? ' · ' + c + ' 条标记' : '');
+}
+
+function buildChapterNodes(ch, chapterIndex){
+  var marks = state.marks.filter(function(m){
+    return m.bookId === state.bookId && m.chapterIndex === chapterIndex;
+  }).sort(function(a,b){ return a.start - b.start; });
+
+  var frag = document.createDocumentFragment();
+  var text = ch.text, len = text.length, cursor = 0;
+
+  for (var i=0;i<marks.length;i++){
+    var m = marks[i];
+    var s = Math.max(cursor, Math.min(m.start, len));
+    var e = Math.min(m.end, len);
+    if (e <= s) continue;
+    if (s > cursor) frag.appendChild(document.createTextNode(text.slice(cursor, s)));
+    var span = document.createElement('span');
+    span.className = 'hl hl-' + m.tagKey;
+    span.dataset.markId = m.id;
+    span.textContent = text.slice(s, e);
+    frag.appendChild(span);
+    cursor = e;
+  }
+  if (cursor < len) frag.appendChild(document.createTextNode(text.slice(cursor)));
+  return frag;
+}
+
+function renderChapter(idx, resetScroll, keepRatio){
+  if (!state.book) return;
+  idx = Math.max(0, Math.min(idx, state.book.chapters.length - 1));
+  state.chapterIndex = idx;
+  var ch = state.book.chapters[idx];
+
+  $('#rcTitle').textContent = state.book.title;
+  $('#chapterTitle').textContent = ch.title;
+  $('#chapterMeta').textContent = '本章 ' + chapterWords(ch).toLocaleString() + ' 字';
+  $('#chapterText').replaceChildren(buildChapterNodes(ch, idx));
+  $('#navInfo').textContent = (idx + 1) + ' / ' + state.book.chapters.length;
+  $('#btnPrev').disabled = idx <= 0;
+  $('#btnNext').disabled = idx >= state.book.chapters.length - 1;
+  updateReadBar();
+
+  if (resetScroll) $('#readerScroll').scrollTop = 0;
+  if (!keepRatio) saveProgress();
+  if ($('#drawer').classList.contains('open')) refreshDrawer();
+}
+
+function refreshChapterView(){
+  if (!state.book) return;
+  var el = $('#readerScroll');
+  var st = el.scrollTop;
+  var ch = state.book.chapters[state.chapterIndex];
+  if (!ch) return;
+  $('#chapterText').replaceChildren(buildChapterNodes(ch, state.chapterIndex));
+  el.scrollTop = st;
+}
+
+var progressTimer = null;
+function saveProgress(immediate){
+  if (!state.book || !state.bookId) return;
+  var doIt = async function(){
+    var el = $('#readerScroll');
+    var max = el.scrollHeight - el.clientHeight;
+    var ratio = max > 0 ? el.scrollTop / max : 0;
+    var meta = state.books.filter(function(x){ return x.id === state.bookId; })[0];
+    if (!meta) return;
+    meta.progress = { chapter: state.chapterIndex, ratio: ratio };
+    meta.updatedAt = Date.now();
+    try { await Store.putBook(meta); } catch(e){}
+  };
+  clearTimeout(progressTimer);
+  if (immediate) { doIt(); return; }
+  progressTimer = setTimeout(doIt, 600);
+}
+
+/* ================= 抽屉（目录 / 本章标记） ================= */
+var drawerTab = 'toc';
+function openDrawer(tab){
+  if (tab) drawerTab = tab;
+  $('#drawer').classList.add('open');
+  $('#backdrop').classList.add('show');
+  refreshDrawer();
+}
+function closeDrawer(){
+  $('#drawer').classList.remove('open');
+  $('#backdrop').classList.remove('show');
+}
+function refreshDrawer(){
+  if (!state.book) return;
+  $$('.tab').forEach(function(t){ t.classList.toggle('active', t.dataset.tab === drawerTab); });
+  if (drawerTab === 'toc') renderToc();
+  else renderChapterMarksList();
+}
+function renderToc(){
+  var body = $('#drawerBody');
+  var counts = {};
+  state.marks.forEach(function(m){
+    if (m.bookId === state.bookId) counts[m.chapterIndex] = (counts[m.chapterIndex] || 0) + 1;
+  });
+  var html = state.book.chapters.map(function(c, i){
+    return '<div class="toc-item' + (i === state.chapterIndex ? ' active' : '') + '" data-i="' + i + '">'
+      + '<span class="toc-idx">' + (i + 1) + '</span>'
+      + '<span class="toc-title">' + esc(c.title) + '</span>'
+      + '<span class="toc-count">' + chapterWords(c).toLocaleString() + ' 字</span>'
+      + (counts[i] ? '<span class="toc-badge">' + counts[i] + '</span>' : '')
+      + '</div>';
+  }).join('');
+  body.innerHTML = html;
+  var active = body.querySelector('.toc-item.active');
+  if (active) safeScrollIntoView(active, { block:'center' });
+}
+function renderChapterMarksList(){
+  var body = $('#drawerBody');
+  var marks = state.marks.filter(function(m){
+    return m.bookId === state.bookId && m.chapterIndex === state.chapterIndex;
+  }).sort(function(a,b){ return a.start - b.start; });
+
+  if (!marks.length){
+    body.innerHTML = '<div class="mc-empty">这一章还没有标记。<br>选中正文文字就能记一笔。</div>';
+    return;
+  }
+  body.innerHTML = marks.map(function(m){
+    var t = TAG_MAP[m.tagKey] || TAGS[0];
+    return '<div class="cmark-item" data-mark-id="' + m.id + '">'
+      + '<div class="cmark-head"><span class="badge" style="--c:var(' + t.varName + ')">' + t.emoji + ' ' + t.label + '</span></div>'
+      + '<div class="cmark-text">' + esc(m.text) + '</div>'
+      + (m.note ? '<div class="cmark-note">' + esc(m.note) + '</div>' : '')
+      + '</div>';
+  }).join('');
+}
+
+/* ================= 标记浮窗 ================= */
+var popState = null;
+var popTag = 'good';
+var suppressClick = false;
+
+function renderPopTags(){
+  $('#popTags').innerHTML = TAGS.map(function(t){
+    return '<button class="chip' + (t.key === popTag ? ' sel' : '') + '" data-tag="' + t.key + '" style="--c:var(' + t.varName + ')">'
+      + t.emoji + ' ' + t.label + '</button>';
+  }).join('');
+}
+
+function openPopover(data){
+  popState = data;
+  popTag = data.tagKey || 'good';
+  var q = data.text.length > 140 ? data.text.slice(0,140) + '…' : data.text;
+  $('#popQuote').textContent = q;
+  $('#popNote').value = data.note || '';
+  renderPopTags();
+  $('#popDelete').style.display = data.markId ? 'inline-flex' : 'none';
+  $('#popSave').textContent = data.markId ? '保存' : '记下';
+
+  var pop = $('#popover');
+  pop.classList.add('show');
+
+  var rect = data.rect || { left: window.innerWidth/2, top: window.innerHeight/2, width:0, height:0, bottom: window.innerHeight/2 };
+  var pr = pop.getBoundingClientRect();
+  var left = rect.left + (rect.width||0)/2 - pr.width/2;
+  left = Math.max(10, Math.min(left, window.innerWidth - pr.width - 10));
+  var top = rect.bottom + 12;
+  if (top + pr.height > window.innerHeight - 10){
+    top = rect.top - pr.height - 12;
+    if (top < 10) top = Math.max(10, window.innerHeight - pr.height - 10);
+  }
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+function closePopover(){
+  $('#popover').classList.remove('show');
+  popState = null;
+  try { window.getSelection().removeAllRanges(); } catch(e){}
+}
+
+async function savePop(){
+  if (!popState || !state.book) return;
+  var note = $('#popNote').value.trim();
+  var tagKey = popTag;
+  var now = Date.now();
+
+  if (popState.markId){
+    var m = state.marks.filter(function(x){ return x.id === popState.markId; })[0];
+    if (m){
+      m.tagKey = tagKey; m.note = note; m.updatedAt = now;
+      await Store.putMark(m);
+    }
+  } else {
+    var overlaps = state.marks.filter(function(x){
+      return x.bookId === state.bookId && x.chapterIndex === popState.chapterIndex
+        && x.start < popState.end && x.end > popState.start;
+    });
+    for (var i=0;i<overlaps.length;i++) await Store.delMark(overlaps[i].id);
+    if (overlaps.length){
+      state.marks = state.marks.filter(function(x){ return !overlaps.some(function(o){ return o.id === x.id; }); });
+    }
+    var ch = state.book.chapters[popState.chapterIndex];
+    var mark = {
+      id: uid(), bookId: state.bookId,
+      chapterIndex: popState.chapterIndex,
+      chapterTitle: ch ? ch.title : '',
+      start: popState.start, end: popState.end, text: popState.text,
+      tagKey: tagKey, note: note, createdAt: now
+    };
+    state.marks.push(mark);
+    await Store.putMark(mark);
+    if (overlaps.length) toast('已替换重叠的旧标记');
+  }
+
+  closePopover();
+  refreshChapterView();
+  updateReadBar();
+  if ($('#drawer').classList.contains('open')) refreshDrawer();
+  if (state.view === 'marks') renderMarksView();
+  toast('已记下 ✓');
+}
+
+async function deletePopMark(){
+  if (!popState || !popState.markId) return;
+  var id = popState.markId;
+  await Store.delMark(id);
+  state.marks = state.marks.filter(function(m){ return m.id !== id; });
+  closePopover();
+  refreshChapterView();
+  updateReadBar();
+  if ($('#drawer').classList.contains('open')) refreshDrawer();
+  if (state.view === 'marks') renderMarksView();
+  toast('标记已删除');
+}
+
+/* ================= 选中文字 → 标记 ================= */
+function checkSelection(){
+  if (!state.book || state.view !== 'read') return;
+  var sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+  var container = $('#chapterText');
+  var range = sel.getRangeAt(0);
+  if (!container.contains(range.commonAncestorContainer)) return;
+
+  var raw = sel.toString();
+  if (!raw.trim()) return;
+  if (raw.length > 800){ toast('一次别选太长啦（800 字以内）'); return; }
+
+  var pre = document.createRange();
+  pre.selectNodeContents(container);
+  var start, end;
+  try {
+    pre.setEnd(range.startContainer, range.startOffset);
+    start = pre.toString().length;
+    pre.setEnd(range.endContainer, range.endOffset);
+    end = pre.toString().length;
+  } catch(e){ return; }
+  if (end <= start) return;
+
+  var ch = state.book.chapters[state.chapterIndex];
+  if (!ch) return;
+  var s = start, e = end;
+  var text = ch.text;
+  while (s < e && /\s/.test(text[s])) s++;
+  while (e > s && /\s/.test(text[e-1])) e--;
+  if (e <= s) return;
+
+  var rect = null;
+  try {
+    if (typeof range.getBoundingClientRect === 'function') rect = range.getBoundingClientRect();
+  } catch(e){}
+  if (!rect || (!rect.width && !rect.height && !rect.top && !rect.left)){
+    try {
+      var crs = typeof range.getClientRects === 'function' ? range.getClientRects() : null;
+      if (crs && crs.length) rect = crs[0];
+    } catch(e2){}
+  }
+  if (!rect) rect = { left: window.innerWidth/2, top: 100, width: 0, height: 0, bottom: 100 };
+
+  suppressClick = true;
+  setTimeout(function(){ suppressClick = false; }, 500);
+  openPopover({
+    chapterIndex: state.chapterIndex,
+    start: s, end: e,
+    text: text.slice(s, e),
+    rect: rect,
+    tagKey: 'good', note: ''
+  });
+}
+
+/* ================= 标记整理视图 ================= */
+function fillScopeOptions(){
+  var sel = $('#markScope');
+  var prev = sel.value;
+  var html = '<option value="all">全部书</option>';
+  state.books.forEach(function(b){
+    html += '<option value="' + b.id + '">' + esc(b.title) + '</option>';
+  });
+  sel.innerHTML = html;
+
+  var exist = Array.prototype.some.call(sel.options, function(o){ return o.value === prev; });
+  if (prev && exist) sel.value = prev;
+  else if (state.bookId) sel.value = state.bookId;
+  else sel.value = 'all';
+}
+
+function marksInScope(){
+  var scope = $('#markScope').value;
+  var list = state.marks.slice();
+  if (scope && scope !== 'all'){
+    list = list.filter(function(m){ return m.bookId === scope; });
+  }
+  return list;
+}
+
+function markCardHtml(m){
+  var t = TAG_MAP[m.tagKey] || TAGS[0];
+  var book = state.books.filter(function(b){ return b.id === m.bookId; })[0];
+  var chTitle = m.chapterTitle || ('第 ' + (m.chapterIndex + 1) + ' 章');
+  return '<div class="mark-card" data-id="' + m.id + '" style="--c:var(' + t.varName + ')">'
+    + '<div class="mc-head">'
+    + '<span class="badge" style="--c:var(' + t.varName + ')">' + t.emoji + ' ' + t.label + '</span>'
+    + '<span class="bc-name">《' + esc(book ? book.title : '未知') + '》</span>'
+    + '<span>' + esc(chTitle) + '</span>'
+    + '<span class="mc-time">' + esc(fmtTime(m.createdAt)) + '</span>'
+    + '</div>'
+    + '<div class="mc-text">' + esc(m.text) + '</div>'
+    + (m.note ? '<div class="mc-note"><b>想法：</b>' + esc(m.note) + '</div>' : '')
+    + '<div class="mc-actions">'
+    + '<button class="btn" data-act="goto">📍 看原文</button>'
+    + '<button class="btn" data-act="edit">✎ 改标签 / 想法</button>'
+    + '<button class="btn danger" data-act="del">删除</button>'
+    + '</div></div>';
+}
+
+function renderMarksView(){
+  fillScopeOptions();
+  var all = marksInScope();
+
+  var counts = {};
+  all.forEach(function(m){ counts[m.tagKey] = (counts[m.tagKey] || 0) + 1; });
+  var statHtml = '<div class="stat-chip' + (state.filterTag === 'all' ? ' active' : '') + '" data-tag="all" style="--c:var(--accent)"><span>全部</span><span class="n">' + all.length + '</span></div>';
+  TAGS.forEach(function(t){
+    if (!counts[t.key]) return;
+    statHtml += '<div class="stat-chip' + (state.filterTag === t.key ? ' active' : '') + '" data-tag="' + t.key + '" style="--c:var(' + t.varName + ')"><span>' + t.emoji + ' ' + t.label + '</span><span class="n">' + counts[t.key] + '</span></div>';
+  });
+  $('#statRow').innerHTML = statHtml;
+
+  var list = all.filter(function(m){ return state.filterTag === 'all' || m.tagKey === state.filterTag; });
+  var q = ($('#markSearch').value || '').trim().toLowerCase();
+  if (q){
+    list = list.filter(function(m){
+      return ((m.text || '') + ' ' + (m.note || '')).toLowerCase().indexOf(q) >= 0;
+    });
+  }
+
+  var sort = $('#markSort').value;
+  var order = {};
+  TAGS.forEach(function(t, i){ order[t.key] = i; });
+  if (sort === 'new') list.sort(function(a,b){ return b.createdAt - a.createdAt; });
+  else if (sort === 'old') list.sort(function(a,b){ return a.createdAt - b.createdAt; });
+  else if (sort === 'chapter') list.sort(function(a,b){
+    if (a.bookId === b.bookId) return (a.chapterIndex - b.chapterIndex) || (a.start - b.start);
+    return a.bookId < b.bookId ? -1 : 1;
+  });
+  else if (sort === 'tag') list.sort(function(a,b){
+    return ((order[a.tagKey]||0) - (order[b.tagKey]||0)) || (b.createdAt - a.createdAt);
+  });
+
+  var box = $('#markList');
+  if (!list.length){
+    box.innerHTML = '<div class="mc-empty">' + (all.length ? '没有符合条件的标记' : '还没有标记。<br>去阅读页选中觉得有意思的句子，点一下就能记下来。') + '</div>';
+    return;
+  }
+
+  if (sort === 'tag'){
+    var html = '';
+    TAGS.forEach(function(t){
+      var g = list.filter(function(m){ return m.tagKey === t.key; });
+      if (!g.length) return;
+      html += '<div class="group-title" style="color:var(' + t.varName + ')">' + t.emoji + ' ' + t.label + '（' + g.length + '）</div>';
+      html += g.map(markCardHtml).join('');
+    });
+    box.innerHTML = html;
+  } else {
+    box.innerHTML = list.map(markCardHtml).join('');
+  }
+}
+
+async function gotoMark(m){
+  if (state.bookId !== m.bookId){
+    var meta = state.books.filter(function(b){ return b.id === m.bookId; })[0];
+    if (!meta){ toast('这本书已经被删除了'); return; }
+    await openBook(m.bookId);
+  }
+  go('read');
+  renderChapter(m.chapterIndex, true);
+  requestAnimationFrame(function(){
+    var el = document.querySelector('.hl[data-mark-id="' + m.id + '"]');
+    if (el){
+      safeScrollIntoView(el, { block:'center', behavior:'smooth' });
+    } else {
+      toast('定位失败，可能正文有变动');
+    }
+  });
+}
+
+/* ================= 导出 ================= */
+function scopeBooks(){
+  var scope = $('#markScope').value;
+  if (scope === 'all') return state.books.slice();
+  return state.books.filter(function(b){ return b.id === scope; });
+}
+
+function scopeMarks(){
+  var bs = scopeBooks();
+  var ids = {};
+  bs.forEach(function(b){ ids[b.id] = 1; });
+  return state.marks.filter(function(m){ return ids[m.bookId]; });
+}
+
+function buildMarkdown(){
+  var books = scopeBooks();
+  var list = scopeMarks();
+  var scope = $('#markScope').value;
+  var title = (scope === 'all' || !books.length) ? '啃书标记整理' : ('《' + books[0].title + '》标记整理');
+
+  var md = '# ' + title + '\n\n';
+  md += '> 导出时间：' + fmtTime(Date.now()) + ' ｜ 共 ' + list.length + ' 条标记\n';
+
+  TAGS.forEach(function(t){
+    var g = list.filter(function(m){ return m.tagKey === t.key; })
+      .sort(function(a,b){ return (a.chapterIndex - b.chapterIndex) || (a.start - b.start); });
+    if (!g.length) return;
+    md += '\n## ' + t.emoji + ' ' + t.label + '（' + g.length + '）\n\n';
+    g.forEach(function(m, i){
+      var book = state.books.filter(function(b){ return b.id === m.bookId; })[0];
+      md += '**' + (i+1) + '. 《' + (book ? book.title : '未知') + '》' + (m.chapterTitle || ('第 ' + (m.chapterIndex+1) + ' 章')) + '**\n\n';
+      md += '> ' + (m.text || '').replace(/\n+/g, ' ').replace(/>/g, '＞') + '\n\n';
+      if (m.note) md += '- 想法：' + m.note.replace(/\n+/g, ' ') + '\n';
+      md += '- 时间：' + fmtTime(m.createdAt) + '\n\n';
+    });
+  });
+
+  if (!list.length) md += '\n（还没有标记）\n';
+  return { md: md, name: sanitizeFilename(title) };
+}
+
+function csvCell(s){
+  var v = String(s == null ? '' : s).replace(/"/g, '""');
+  return '"' + v + '"';
+}
+function buildCsv(){
+  var list = scopeMarks().slice().sort(function(a,b){ return a.createdAt - b.createdAt; });
+  var rows = [['标签','书名','章节','原文摘录','想法','标记时间']];
+  list.forEach(function(m){
+    var t = TAG_MAP[m.tagKey] || TAGS[0];
+    var book = state.books.filter(function(b){ return b.id === m.bookId; })[0];
+    rows.push([ t.label, book ? book.title : '', m.chapterTitle || ('第 ' + (m.chapterIndex+1) + ' 章'), m.text || '', m.note || '', fmtTime(m.createdAt) ]);
+  });
+  return '\uFEFF' + rows.map(function(r){
+    return r.map(csvCell).join(',');
+  }).join('\r\n');
+}
+
+async function copyText(text){
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('整理稿已复制到剪贴板');
+  } catch(e){
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch(e2){}
+    ta.remove();
+    toast(ok ? '整理稿已复制到剪贴板' : '复制失败，请用导出按钮');
+  }
+}
+
+async function exportLibrary(){
+  var data = { app:'novel-marker', version:1, exportedAt:Date.now(), books:state.books, marks:state.marks, contents:{} };
+  for (var i=0;i<state.books.length;i++){
+    var ch = await Store.getContent(state.books[i].id);
+    if (ch) data.contents[state.books[i].id] = ch;
+  }
+  download('啃书标记本-备份-' + new Date().toISOString().slice(0,10) + '.json', JSON.stringify(data), 'application/json');
+  toast('书库备份已导出');
+}
+
+async function importLibrary(file){
+  var txt = await file.text();
+  var data = JSON.parse(txt);
+  if (!data || !Array.isArray(data.books)) throw new Error('不是有效的备份文件');
+  var added = 0;
+  for (var i=0;i<data.books.length;i++){
+    var b = data.books[i];
+    if (!b || !b.id) continue;
+    if (state.books.some(function(x){ return x.id === b.id; })) continue;
+    if (data.contents && data.contents[b.id]){
+      await Store.putContent(b.id, data.contents[b.id]);
+    }
+    await Store.putBook(b);
+    state.books.push(b);
+    added++;
+  }
+  var marks = data.marks || [];
+  for (var j=0;j<marks.length;j++){
+    var m = marks[j];
+    if (!m || !m.id) continue;
+    if (state.marks.some(function(x){ return x.id === m.id; })) continue;
+    await Store.putMark(m);
+    state.marks.push(m);
+  }
+  renderShelf();
+  toast('已恢复 ' + added + ' 本书、' + marks.length + ' 条标记');
+}
+
+/* ================= 字号 / 主题 ================= */
+var fontSize = 18;
+function applyFont(){
+  document.documentElement.style.setProperty('--fs', fontSize + 'px');
+  try { localStorage.setItem('nr_fs', fontSize); } catch(e){}
+}
+function setTheme(t){
+  document.body.dataset.theme = t;
+  $$('#btnTheme, #btnThemeShelf').forEach(function(b){ b.textContent = t === 'night' ? '☀️' : '🌙'; });
+  try { localStorage.setItem('nr_theme', t); } catch(e){}
+}
+function toggleTheme(){
+  setTheme(document.body.dataset.theme === 'night' ? 'paper' : 'night');
+}
+
+/* ================= 事件绑定 ================= */
+function bindEvents(){
+  // --- 书架 ---
+  var fileInput = $('#fileInput');
+  fileInput.addEventListener('change', async function(){
+    await handleFiles(Array.prototype.slice.call(fileInput.files || []));
+    fileInput.value = '';
+  });
+
+  var dz = $('#dropzone');
+  ['dragenter','dragover'].forEach(function(ev){
+    dz.addEventListener(ev, function(e){ e.preventDefault(); dz.classList.add('dragover'); });
+  });
+  ['dragleave','dragend','drop'].forEach(function(ev){
+    dz.addEventListener(ev, function(e){ e.preventDefault(); dz.classList.remove('dragover'); });
+  });
+  dz.addEventListener('drop', function(e){
+    var files = e.dataTransfer && e.dataTransfer.files;
+    if (files && files.length) handleFiles(Array.prototype.slice.call(files));
+  });
+
+  $('#bookList').addEventListener('click', async function(e){
+    var card = e.target.closest('.book-card');
+    if (!card) return;
+    var id = card.dataset.id;
+    var delBtn = e.target.closest('[data-act="del"]');
+    if (delBtn){
+      e.stopPropagation();
+      var b = state.books.filter(function(x){ return x.id === id; })[0];
+      var ok = await askConfirm('删除《' + (b ? b.title : '') + '》？\n它的标记也会一起删掉，不可恢复。', '删除');
+      if (!ok) return;
+      await deleteBook(id);
+      return;
+    }
+    await openBook(id);
+  });
+
+  $('#btnMarksShelf').addEventListener('click', function(){ go('marks'); });
+  $('#btnExportAll').addEventListener('click', exportLibrary);
+  var backupInput = document.createElement('input');
+  backupInput.type = 'file'; backupInput.accept = '.json,application/json'; backupInput.style.display = 'none';
+  document.body.appendChild(backupInput);
+  $('#btnImportAll').addEventListener('click', function(){ backupInput.click(); });
+  backupInput.addEventListener('change', async function(){
+    if (!backupInput.files[0]) return;
+    try { await importLibrary(backupInput.files[0]); }
+    catch(err){ toast('恢复失败：' + (err && err.message ? err.message : '文件格式不对')); }
+    backupInput.value = '';
+  });
+  $('#btnThemeShelf').addEventListener('click', toggleTheme);
+
+  // --- 阅读器 ---
+  $('#btnBack').addEventListener('click', function(){ saveProgress(true); go('shelf'); });
+  $('#btnToc').addEventListener('click', function(){ openDrawer('toc'); });
+  $('#btnMarksView').addEventListener('click', function(){ saveProgress(true); go('marks'); });
+  $('#btnTheme').addEventListener('click', toggleTheme);
+  $('#btnFontDec').addEventListener('click', function(){ fontSize = Math.max(14, fontSize - 1); applyFont(); });
+  $('#btnFontInc').addEventListener('click', function(){ fontSize = Math.min(30, fontSize + 1); applyFont(); });
+
+  $('#btnPrev').addEventListener('click', function(){ if (state.chapterIndex > 0) renderChapter(state.chapterIndex - 1, true); });
+  $('#btnNext').addEventListener('click', function(){ if (state.book && state.chapterIndex < state.book.chapters.length - 1) renderChapter(state.chapterIndex + 1, true); });
+
+  $('#readerScroll').addEventListener('scroll', function(){ saveProgress(); }, { passive:true });
+
+  // --- 抽屉 ---
+  $('#backdrop').addEventListener('click', closeDrawer);
+  $('#btnDrawerClose').addEventListener('click', closeDrawer);
+  $$('.tab').forEach(function(t){
+    t.addEventListener('click', function(){ drawerTab = t.dataset.tab; refreshDrawer(); });
+  });
+  $('#drawerBody').addEventListener('click', function(e){
+    var toc = e.target.closest('.toc-item');
+    if (toc){
+      var i = parseInt(toc.dataset.i, 10);
+      if (!isNaN(i)) { renderChapter(i, true); closeDrawer(); }
+      return;
+    }
+    var cm = e.target.closest('.cmark-item');
+    if (cm){
+      var id = cm.dataset.markId;
+      closeDrawer();
+      requestAnimationFrame(function(){
+        var el = document.querySelector('.hl[data-mark-id="' + id + '"]');
+        if (el) safeScrollIntoView(el, { block:'center', behavior:'smooth' });
+      });
+    }
+  });
+
+  // --- 正文选区 / 高亮点击 ---
+  var ct = $('#chapterText');
+
+  // 选区变化（拖选 / 双击 / 键盘选择）→ 防抖后弹出标记浮窗
+  var selTimer = null;
+  document.addEventListener('selectionchange', function(){
+    if (state.view !== 'read' || !state.book) return;
+    clearTimeout(selTimer);
+    selTimer = setTimeout(function(){
+      var sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !String(sel).trim()) return;
+      var range = sel.getRangeAt(0);
+      if (!ct.contains(range.commonAncestorContainer)) return;
+      checkSelection();
+    }, 280);
+  });
+
+  // 在正文空白处按下鼠标：关掉已打开的高亮编辑浮窗
+  ct.addEventListener('mousedown', function(e){
+    if ($('#popover').classList.contains('show')){
+      var onHl = e.target.closest ? e.target.closest('.hl') : null;
+      if (!onHl && popState) closePopover();
+    }
+  });
+
+  ct.addEventListener('click', function(e){
+    if (suppressClick) return;
+    var el = e.target.closest ? e.target.closest('.hl') : null;
+    if (!el) return;
+    var sel = window.getSelection();
+    if (sel && !sel.isCollapsed) return;
+    var mark = state.marks.filter(function(m){ return m.id === el.dataset.markId; })[0];
+    if (!mark) return;
+    openPopover({
+      chapterIndex: mark.chapterIndex,
+      start: mark.start, end: mark.end,
+      text: mark.text,
+      markId: mark.id,
+      tagKey: mark.tagKey,
+      note: mark.note,
+      rect: el.getBoundingClientRect()
+    });
+  });
+
+  // --- 浮窗 ---
+  $('#popTags').addEventListener('click', function(e){
+    var btn = e.target.closest('.chip');
+    if (!btn) return;
+    popTag = btn.dataset.tag;
+    renderPopTags();
+  });
+  $('#popSave').addEventListener('click', savePop);
+  $('#popCancel').addEventListener('click', closePopover);
+  $('#popDelete').addEventListener('click', deletePopMark);
+  document.addEventListener('mousedown', function(e){
+    var pop = $('#popover');
+    if (!pop.classList.contains('show')) return;
+    if (pop.contains(e.target)) return;
+    if ($('#chapterText').contains(e.target)) return;
+    closePopover();
+  });
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape'){
+      if ($('#confirmMask').classList.contains('show')) settleConfirm(false);
+      else if ($('#popover').classList.contains('show')) closePopover();
+      else if ($('#drawer').classList.contains('open')) closeDrawer();
+    }
+  });
+
+  // --- 确认弹窗 ---
+  $('#confirmOk').addEventListener('click', function(){ settleConfirm(true); });
+  $('#confirmCancel').addEventListener('click', function(){ settleConfirm(false); });
+  $('#confirmMask').addEventListener('click', function(e){ if (e.target === $('#confirmMask')) settleConfirm(false); });
+
+  // --- 标记整理 ---
+  $('#btnMarksBack').addEventListener('click', function(){
+    if (state.book) go('read'); else go('shelf');
+  });
+  $('#markScope').addEventListener('change', renderMarksView);
+  $('#markSort').addEventListener('change', renderMarksView);
+  $('#markSearch').addEventListener('input', renderMarksView);
+
+  $('#statRow').addEventListener('click', function(e){
+    var chip = e.target.closest('.stat-chip');
+    if (!chip) return;
+    state.filterTag = chip.dataset.tag;
+    renderMarksView();
+  });
+
+  $('#markList').addEventListener('click', async function(e){
+    var card = e.target.closest('.mark-card');
+    if (!card) return;
+    var actEl = e.target.closest('[data-act]');
+    if (!actEl) return;
+    var m = state.marks.filter(function(x){ return x.id === card.dataset.id; })[0];
+    if (!m) return;
+    var act = actEl.dataset.act;
+
+    if (act === 'goto'){
+      await gotoMark(m);
+    } else if (act === 'edit'){
+      openPopover({
+        chapterIndex: m.chapterIndex,
+        start: m.start, end: m.end,
+        text: m.text,
+        markId: m.id,
+        tagKey: m.tagKey,
+        note: m.note,
+        rect: actEl.getBoundingClientRect()
+      });
+    } else if (act === 'del'){
+      var ok2 = await askConfirm('确定删除这条标记？', '删除');
+      if (!ok2) return;
+      await Store.delMark(m.id);
+      state.marks = state.marks.filter(function(x){ return x.id !== m.id; });
+      renderMarksView();
+      toast('标记已删除');
+    }
+  });
+
+  $('#btnExportMd').addEventListener('click', function(){
+    var r = buildMarkdown();
+    download(r.name + '.md', r.md, 'text/markdown;charset=utf-8');
+    toast('Markdown 整理稿已导出');
+  });
+  $('#btnExportCsv').addEventListener('click', function(){
+    var books = scopeBooks();
+    var scope = $('#markScope').value;
+    var name = (scope === 'all' || !books.length) ? '啃书标记整理' : (books[0].title + '-标记整理');
+    download(sanitizeFilename(name) + '.csv', buildCsv(), 'text/csv;charset=utf-8');
+    toast('CSV 已导出');
+  });
+  $('#btnCopyMd').addEventListener('click', function(){
+    copyText(buildMarkdown().md);
+  });
+}
+
+/* ================= 桌面版：应用内更新 ================= */
+function getPageVersion(){
+  var m = document.querySelector('meta[name="app-version"]');
+  return m ? (m.getAttribute('content') || '') : '';
+}
+
+function setupDesktopIntegration(){
+  var api = window.novelMarkerDesktop;
+  if (!api) return;
+  var btn = $('#btnUpdate');
+  if (!btn) return;
+  btn.style.display = '';
+  btn.title = '检查更新（联网，来自 GitHub 仓库）';
+  btn.addEventListener('click', async function(){
+    if (btn.disabled) return;
+    btn.disabled = true;
+    var oldHtml = btn.innerHTML;
+    btn.innerHTML = '⏳ <span class="hide-sm">检查中…</span>';
+    try {
+      var res;
+      if (typeof api.checkUpdate === 'function'){
+        res = await api.checkUpdate(getPageVersion());
+      } else if (typeof api.pickUpdate === 'function'){
+        res = await api.pickUpdate();
+      }
+      if (res && res.ok){
+        if (res.upToDate) toast('已经是最新版本');
+        else if (res.needRestart) toast('更新完成，下次重启生效');
+      } else if (res && res.message){
+        toast(res.message);
+      }
+    } catch(err){
+      toast('更新失败：' + (err && err.message ? err.message : err));
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = oldHtml;
+    }
+  });
+}
+
+/* ================= 初始化 ================= */
+async function init(){
+  await Store.init();
+
+  if (Store.mode !== 'idb'){
+    var banner = $('#storageBanner');
+    banner.classList.add('show');
+    banner.textContent = '⚠️ 当前环境不允许浏览器持久存储，刷新页面后书和标记可能会丢。建议把这个网页下载到本地，用 Chrome / Edge 打开；也可以随时点右上角「备份」导出书库。';
+  }
+
+  try {
+    var fs = parseInt(localStorage.getItem('nr_fs') || '18', 10);
+    if (fs >= 14 && fs <= 30) fontSize = fs;
+  } catch(e){}
+  applyFont();
+
+  var th = 'paper';
+  try { th = localStorage.getItem('nr_theme') || 'paper'; } catch(e){}
+  setTheme(th === 'night' ? 'night' : 'paper');
+
+  bindEvents();
+  setupDesktopIntegration();
+
+  state.books = await Store.getBooks();
+  state.marks = await Store.getMarks();
+  renderShelf();
+}
+
+init();
+})();
+</script>
+</body>
+</html>
