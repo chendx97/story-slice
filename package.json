@@ -1,7 +1,7 @@
 {
   "name": "novel-marker",
   "productName": "啃书标记本",
-  "version": "1.3.0",
+  "version": "1.4.1",
   "description": "小说阅读与标记 · Windows 桌面版",
   "main": "main.js",
   "author": "ima.copilot",

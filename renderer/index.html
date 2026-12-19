@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>啃书标记本 · 小说阅读与标记</title>
-<meta name="app-version" content="1.3.0">
+<meta name="app-version" content="1.4.1">
 <style>
 :root{
   --bg:#f5f1e8; --panel:#fffdf8; --panel2:#f0ebe0; --ink:#2b2620; --ink-soft:#7d7469; --line:#e4dccd;
@@ -98,8 +98,22 @@ body[data-theme="night"] .banner{background:#33291a; color:#e2c07a; border-color
 .rc-info{min-width:0; display:flex; flex-direction:column; justify-content:center}
 .rc-title{font-size:14.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:34vw}
 .rc-sub{font-size:11.5px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:34vw}
-.reader{flex:1; overflow-y:auto; background:var(--bg); position:relative}
+.read-body{display:flex; flex:1; min-height:0; position:relative}
+.reader{flex:1; overflow-y:auto; background:var(--bg); position:relative; min-width:0}
 .chapter-wrap{max-width:780px; margin:0 auto; padding:30px 30px 90px}
+/* 右侧：整本书的笔记 */
+.notes-panel{flex:0 0 auto; width:330px; border-left:1px solid var(--line); background:var(--panel); display:flex; flex-direction:column; min-height:0}
+.notes-panel.collapsed{display:none}
+.notes-head{display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); font-size:13.5px; font-weight:700}
+.notes-head .btn{height:28px; font-size:12px; padding:0 10px; border-radius:8px}
+.notes-list{flex:1; overflow-y:auto; padding:10px 12px 30px}
+.note-item{background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-bottom:10px}
+.note-item:focus-within{border-color:var(--accent)}
+.note-item textarea{width:100%; border:none; background:transparent; color:var(--ink); font-size:14px; line-height:1.75; resize:none; outline:none; font-family:inherit; min-height:200px; display:block; padding:0}
+.note-foot{display:flex; align-items:center; justify-content:space-between; font-size:11px; color:var(--ink-soft); margin-top:4px}
+.note-del{border:none; background:transparent; color:var(--ink-soft); cursor:pointer; font-size:12px; padding:2px 6px; border-radius:6px}
+.note-del:hover{color:#d9534f; background:rgba(217,83,79,.12)}
+.notes-empty{font-size:13px; color:var(--ink-soft); line-height:1.8; text-align:center; padding:22px 10px}
 .chapter-title{font-size:calc(var(--fs) * 1.3); margin:6px 0 8px; font-weight:800; line-height:1.45; letter-spacing:.5px}
 .chapter-meta{font-size:12.5px; color:var(--ink-soft); margin:0 0 24px; letter-spacing:.3px}
 .chapter-text{
@@ -253,6 +267,7 @@ body[data-theme="night"] .banner{background:#33291a; color:#e2c07a; border-color
   .shelf-body{padding:14px 10px 60px}
   .book-list{grid-template-columns:1fr}
   .mc-time{margin-left:0; width:100%}
+  .notes-panel{position:absolute; right:0; top:0; bottom:0; width:min(86vw,320px); z-index:30; box-shadow:var(--shadow)}
 }
 </style>
 </head>
@@ -285,29 +300,40 @@ body[data-theme="night"] .banner{background:#33291a; color:#e2c07a; border-color
   <!-- ============ 阅读 ============ -->
   <section class="view" id="viewRead">
     <header class="readbar">
-      <button class="btn icon" id="btnBack" title="返回书架">←</button>
+      <button class="btn" id="btnBack" title="返回书架">📚 <span class="hide-sm">书架</span></button>
       <div class="rc-info">
         <div class="rc-title" id="rcTitle">—</div>
         <div class="rc-sub" id="rcSub">—</div>
       </div>
       <div class="spacer"></div>
+      <button class="btn" id="btnNotesPanel" title="这本书的笔记（右侧栏）">📝 <span class="hide-sm">笔记</span></button>
       <button class="btn" id="btnToc" title="目录">☰ <span class="hide-sm">目录</span></button>
       <button class="btn" id="btnMarksView" title="标记整理">⭐ <span class="hide-sm">标记整理</span></button>
       <button class="btn icon" id="btnFontDec" title="缩小字号">A−</button>
       <button class="btn icon" id="btnFontInc" title="放大字号">A+</button>
       <button class="btn icon" id="btnTheme" title="切换主题">🌙</button>
     </header>
-    <div class="reader" id="readerScroll">
-      <div class="chapter-wrap">
-        <h1 class="chapter-title" id="chapterTitle"></h1>
-        <div class="chapter-meta" id="chapterMeta"></div>
-        <div class="chapter-text" id="chapterText"></div>
-        <div class="chapter-nav">
-          <button class="btn" id="btnPrev">← 上一章</button>
-          <span id="navInfo"></span>
-          <button class="btn" id="btnNext">下一章 →</button>
+    <div class="read-body">
+      <div class="reader" id="readerScroll">
+        <div class="chapter-wrap">
+          <h1 class="chapter-title" id="chapterTitle"></h1>
+          <div class="chapter-meta" id="chapterMeta"></div>
+          <div class="chapter-text" id="chapterText"></div>
+          <div class="chapter-nav">
+            <button class="btn" id="btnPrev">← 上一章</button>
+            <span id="navInfo"></span>
+            <button class="btn" id="btnNext">下一章 →</button>
+          </div>
         </div>
       </div>
+      <aside class="notes-panel" id="notesPanel">
+        <div class="notes-head">
+          <span>📝 我的笔记</span>
+          <span class="spacer"></span>
+          <button class="btn" id="btnAddNote" title="新增一条整本书的笔记">＋ 新增</button>
+        </div>
+        <div class="notes-list" id="notesList"></div>
+      </aside>
     </div>
   </section>
 
@@ -326,12 +352,6 @@ body[data-theme="night"] .banner{background:#33291a; color:#e2c07a; border-color
       <div class="stat-row" id="statRow"></div>
       <div class="filter-row">
         <input id="markSearch" type="text" placeholder="搜索摘录或想法…">
-        <select id="markSort">
-          <option value="new">最新优先</option>
-          <option value="old">最早优先</option>
-          <option value="chapter">按章节顺序</option>
-          <option value="tag">按标签归类</option>
-        </select>
       </div>
       <div id="markList"></div>
     </div>
@@ -458,7 +478,7 @@ function download(filename, content, mime){
 var Store = {
   mode: 'mem',
   db: null,
-  mem: { books: [], marks: [], contents: {} },
+  mem: { books: [], marks: [], notes: [], contents: {} },
 
   init: function(){
     var self = this;
@@ -466,13 +486,14 @@ var Store = {
       if (typeof indexedDB === 'undefined'){ return self.fallback(resolve); }
       var done = false;
       var req;
-      try { req = indexedDB.open('novelMarkerDB', 1); }
+      try { req = indexedDB.open('novelMarkerDB', 2); }
       catch(e){ return self.fallback(resolve); }
       req.onupgradeneeded = function(){
         var db = req.result;
         if (!db.objectStoreNames.contains('books')) db.createObjectStore('books', { keyPath:'id' });
         if (!db.objectStoreNames.contains('marks')) db.createObjectStore('marks', { keyPath:'id' });
         if (!db.objectStoreNames.contains('contents')) db.createObjectStore('contents', { keyPath:'bookId' });
+        if (!db.objectStoreNames.contains('notes')) db.createObjectStore('notes', { keyPath:'id' });
       };
       req.onsuccess = function(){
         if (done) { try { req.result.close(); } catch(e){} return; }
@@ -632,6 +653,37 @@ var Store = {
     }
     this.mem.marks = this.mem.marks.filter(function(m){ return m.id !== id; });
     return Promise.resolve();
+  },
+
+  getNotes: function(){
+    if (this.mode === 'idb') return this.idbAll('notes');
+    if (this.mode === 'ls') return Promise.resolve(this.lsGet('nr_notes', []));
+    return Promise.resolve((this.mem.notes || []).slice());
+  },
+  putNote: function(n){
+    if (this.mode === 'idb') return this.idbPut('notes', n);
+    if (this.mode === 'ls'){
+      var arr = this.lsGet('nr_notes', []);
+      var i = -1;
+      for (var k=0;k<arr.length;k++) if (arr[k].id === n.id) i = k;
+      if (i >= 0) arr[i] = n; else arr.push(n);
+      try { this.lsSet('nr_notes', arr); } catch(e){}
+      return Promise.resolve();
+    }
+    this.mem.notes = this.mem.notes || [];
+    var j = -1;
+    for (var q=0;q<this.mem.notes.length;q++) if (this.mem.notes[q].id === n.id) j = q;
+    if (j >= 0) this.mem.notes[j] = n; else this.mem.notes.push(n);
+    return Promise.resolve();
+  },
+  delNote: function(id){
+    if (this.mode === 'idb') return this.idbDel('notes', id);
+    if (this.mode === 'ls'){
+      this.lsSet('nr_notes', this.lsGet('nr_notes', []).filter(function(n){ return n.id !== id; }));
+      return Promise.resolve();
+    }
+    this.mem.notes = (this.mem.notes || []).filter(function(n){ return n.id !== id; });
+    return Promise.resolve();
   }
 };
 
@@ -639,6 +691,7 @@ var Store = {
 var state = {
   books: [],      // 只存元信息
   marks: [],      // 全部标记
+  notes: [],      // 整本书的笔记（每条带 bookId）
   book: null,     // 当前打开的书（含 chapters）
   bookId: null,
   chapterIndex: 0,
@@ -790,6 +843,7 @@ function renderShelf(){
   }
   box.innerHTML = list.map(function(b){
     var marks = state.marks.filter(function(m){ return m.bookId === b.id; }).length;
+    var noteCount = state.notes.filter(function(n){ return n.bookId === b.id; }).length;
     var total = b.chapterCount || 1;
     var pct = 0;
     if (b.progress) pct = Math.round(((b.progress.chapter||0) + (b.progress.ratio||0)) / total * 100);
@@ -797,7 +851,7 @@ function renderShelf(){
     return '<div class="book-card" data-id="' + b.id + '">'
       + '<button class="bc-del" data-act="del" title="删除这本书">✕</button>'
       + '<div class="bc-title">' + esc(b.title) + '</div>'
-      + '<div class="bc-meta"><span>' + (b.charCount||0).toLocaleString() + ' 字</span><span>' + (b.chapterCount||0) + ' 章</span><span>标记 <b>' + marks + '</b></span></div>'
+      + '<div class="bc-meta"><span>' + (b.charCount||0).toLocaleString() + ' 字</span><span>' + (b.chapterCount||0) + ' 章</span><span>标记 <b>' + marks + '</b></span><span>笔记 <b>' + noteCount + '</b></span></div>'
       + '<div class="bc-progress"><i style="width:' + pct + '%"></i></div>'
       + '<div class="bc-meta"><span>已读 ' + pct + '%</span><span>' + esc(fmtTime(b.updatedAt || b.createdAt)) + '</span></div>'
       + '</div>';
@@ -817,6 +871,7 @@ async function openBook(id){
   if (state.chapterIndex >= chapters.length) state.chapterIndex = chapters.length - 1;
   go('read');
   renderChapter(state.chapterIndex, true, true);
+  renderNotesPanel();
   if (meta.progress && meta.progress.ratio){
     requestAnimationFrame(function(){
       var el = $('#readerScroll');
@@ -1119,6 +1174,86 @@ function checkSelection(){
   });
 }
 
+/* ================= 整本书的笔记（右侧栏） ================= */
+var notesPanelOpen = true;
+var noteSaveTimers = {};
+
+function bookNotes(){
+  if (!state.bookId) return [];
+  return state.notes.filter(function(n){ return n.bookId === state.bookId; })
+    .sort(function(a, b){ return (a.createdAt || 0) - (b.createdAt || 0); });
+}
+
+function autoGrowNote(ta){
+  if (!ta) return;
+  ta.style.height = 'auto';
+  ta.style.height = Math.max(200, ta.scrollHeight) + 'px';
+}
+
+function renderNotesPanel(){
+  var list = $('#notesList');
+  if (!list) return;
+  if (!state.book){
+    list.innerHTML = '';
+    return;
+  }
+  var notes = bookNotes();
+  if (!notes.length){
+    list.innerHTML = '<div class="notes-empty">这本书还没有笔记。<br>点上面「＋ 新增」，记下读后感、人物关系、设定、伏笔…</div>';
+    return;
+  }
+  list.innerHTML = notes.map(function(n){
+    return '<div class="note-item" data-id="' + n.id + '">'
+      + '<textarea placeholder="写点什么…" spellcheck="false">' + esc(n.text || '') + '</textarea>'
+      + '<div class="note-foot"><span>' + esc(fmtTime(n.updatedAt || n.createdAt)) + '</span>'
+      + '<button class="note-del" data-act="del-note">删除</button></div>'
+      + '</div>';
+  }).join('');
+  $$('#notesList textarea').forEach(function(ta){ autoGrowNote(ta); });
+}
+
+async function addNote(){
+  if (!state.bookId) return;
+  var now = Date.now();
+  var n = { id: uid(), bookId: state.bookId, text: '', createdAt: now, updatedAt: now };
+  state.notes.push(n);
+  try { await Store.putNote(n); } catch(e){}
+  renderNotesPanel();
+  var tas = $$('#notesList textarea');
+  if (tas.length){
+    var ta = tas[tas.length - 1];
+    ta.focus();
+    try { ta.scrollIntoView({ block: 'nearest' }); } catch(e){}
+  }
+  toast('已新增一条笔记');
+}
+
+function scheduleNoteSave(id, text){
+  var n = null;
+  for (var i = 0; i < state.notes.length; i++) if (state.notes[i].id === id){ n = state.notes[i]; break; }
+  if (!n) return;
+  n.text = text;
+  n.updatedAt = Date.now();
+  clearTimeout(noteSaveTimers[id]);
+  noteSaveTimers[id] = setTimeout(function(){ Store.putNote(n); }, 500);
+}
+
+async function deleteNoteById(id){
+  var ok = await askConfirm('删除这条笔记？', '删除');
+  if (!ok) return;
+  try { await Store.delNote(id); } catch(e){}
+  state.notes = state.notes.filter(function(n){ return n.id !== id; });
+  renderNotesPanel();
+  toast('笔记已删除');
+}
+
+function setNotesPanel(open){
+  notesPanelOpen = !!open;
+  var p = $('#notesPanel');
+  if (p) p.classList.toggle('collapsed', !notesPanelOpen);
+  try { localStorage.setItem('nr_notes_open', notesPanelOpen ? '1' : '0'); } catch(e){}
+}
+
 /* ================= 标记整理视图 ================= */
 function fillScopeOptions(){
   var sel = $('#markScope');
@@ -1153,7 +1288,6 @@ function markCardHtml(m){
     + '<span class="badge" style="--c:var(' + t.varName + ')">' + t.emoji + ' ' + t.label + '</span>'
     + '<span class="bc-name">《' + esc(book ? book.title : '未知') + '》</span>'
     + '<span>' + esc(chTitle) + '</span>'
-    + '<span class="mc-time">' + esc(fmtTime(m.createdAt)) + '</span>'
     + '</div>'
     + '<div class="mc-text">' + esc(m.text) + '</div>'
     + (m.note ? '<div class="mc-note"><b>想法：</b>' + esc(m.note) + '</div>' : '')
@@ -1185,17 +1319,15 @@ function renderMarksView(){
     });
   }
 
-  var sort = $('#markSort').value;
-  var order = {};
-  TAGS.forEach(function(t, i){ order[t.key] = i; });
-  if (sort === 'new') list.sort(function(a,b){ return b.createdAt - a.createdAt; });
-  else if (sort === 'old') list.sort(function(a,b){ return a.createdAt - b.createdAt; });
-  else if (sort === 'chapter') list.sort(function(a,b){
-    if (a.bookId === b.bookId) return (a.chapterIndex - b.chapterIndex) || (a.start - b.start);
-    return a.bookId < b.bookId ? -1 : 1;
-  });
-  else if (sort === 'tag') list.sort(function(a,b){
-    return ((order[a.tagKey]||0) - (order[b.tagKey]||0)) || (b.createdAt - a.createdAt);
+  // 固定按章节顺序：书的顺序 → 章节 → 章内位置
+  var bookOrder = {};
+  state.books.forEach(function(b, i){ bookOrder[b.id] = i; });
+  list.sort(function(a, b){
+    var ba = (bookOrder[a.bookId] === undefined) ? 99999 : bookOrder[a.bookId];
+    var bb = (bookOrder[b.bookId] === undefined) ? 99999 : bookOrder[b.bookId];
+    if (ba !== bb) return ba - bb;
+    if (a.chapterIndex !== b.chapterIndex) return a.chapterIndex - b.chapterIndex;
+    return a.start - b.start;
   });
 
   var box = $('#markList');
@@ -1204,18 +1336,7 @@ function renderMarksView(){
     return;
   }
 
-  if (sort === 'tag'){
-    var html = '';
-    TAGS.forEach(function(t){
-      var g = list.filter(function(m){ return m.tagKey === t.key; });
-      if (!g.length) return;
-      html += '<div class="group-title" style="color:var(' + t.varName + ')">' + t.emoji + ' ' + t.label + '（' + g.length + '）</div>';
-      html += g.map(markCardHtml).join('');
-    });
-    box.innerHTML = html;
-  } else {
-    box.innerHTML = list.map(markCardHtml).join('');
-  }
+  box.innerHTML = list.map(markCardHtml).join('');
 }
 
 async function gotoMark(m){
@@ -1312,7 +1433,7 @@ async function copyText(text){
 }
 
 async function exportLibrary(){
-  var data = { app:'novel-marker', version:1, exportedAt:Date.now(), books:state.books, marks:state.marks, contents:{} };
+  var data = { app:'novel-marker', version:1, exportedAt:Date.now(), books:state.books, marks:state.marks, notes:state.notes, contents:{} };
   for (var i=0;i<state.books.length;i++){
     var ch = await Store.getContent(state.books[i].id);
     if (ch) data.contents[state.books[i].id] = ch;
@@ -1345,8 +1466,17 @@ async function importLibrary(file){
     await Store.putMark(m);
     state.marks.push(m);
   }
+  var notes = data.notes || [];
+  for (var k=0;k<notes.length;k++){
+    var nt = notes[k];
+    if (!nt || !nt.id) continue;
+    if (state.notes.some(function(x){ return x.id === nt.id; })) continue;
+    await Store.putNote(nt);
+    state.notes.push(nt);
+  }
   renderShelf();
-  toast('已恢复 ' + added + ' 本书、' + marks.length + ' 条标记');
+  if (state.bookId) renderNotesPanel();
+  toast('已恢复 ' + added + ' 本书、' + marks.length + ' 条标记、' + notes.length + ' 条笔记');
 }
 
 /* ================= 字号 / 主题 ================= */
@@ -1427,6 +1557,24 @@ function bindEvents(){
   $('#btnNext').addEventListener('click', function(){ if (state.book && state.chapterIndex < state.book.chapters.length - 1) renderChapter(state.chapterIndex + 1, true); });
 
   $('#readerScroll').addEventListener('scroll', function(){ saveProgress(); }, { passive:true });
+
+  // --- 右侧笔记栏 ---
+  $('#btnNotesPanel').addEventListener('click', function(){ setNotesPanel(!notesPanelOpen); });
+  $('#btnAddNote').addEventListener('click', addNote);
+  $('#notesList').addEventListener('input', function(e){
+    var ta = e.target;
+    if (!ta || ta.tagName !== 'TEXTAREA') return;
+    var box = ta.closest('.note-item');
+    if (!box) return;
+    autoGrowNote(ta);
+    scheduleNoteSave(box.dataset.id, ta.value);
+  });
+  $('#notesList').addEventListener('click', function(e){
+    var btn = e.target.closest('[data-act="del-note"]');
+    if (!btn) return;
+    var box = btn.closest('.note-item');
+    if (box) deleteNoteById(box.dataset.id);
+  });
 
   // --- 抽屉 ---
   $('#backdrop').addEventListener('click', closeDrawer);
@@ -1531,7 +1679,6 @@ function bindEvents(){
     if (state.book) go('read'); else go('shelf');
   });
   $('#markScope').addEventListener('change', renderMarksView);
-  $('#markSort').addEventListener('change', renderMarksView);
   $('#markSearch').addEventListener('input', renderMarksView);
 
   $('#statRow').addEventListener('click', function(e){
@@ -1649,11 +1796,15 @@ async function init(){
   try { th = localStorage.getItem('nr_theme') || 'paper'; } catch(e){}
   setTheme(th === 'night' ? 'night' : 'paper');
 
+  try { if (localStorage.getItem('nr_notes_open') === '0') notesPanelOpen = false; } catch(e){}
+
   bindEvents();
   setupDesktopIntegration();
+  setNotesPanel(notesPanelOpen);
 
   state.books = await Store.getBooks();
   state.marks = await Store.getMarks();
+  state.notes = await Store.getNotes();
   renderShelf();
 }
 

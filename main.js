@@ -47,7 +47,21 @@ function resolveAsset(pathname) {
       const st = fs.statSync(overFile);
       if (st.isFile()) {
         if (/\.html?$/i.test(clean)) {
-          if (st.size > 10000) return overFile;
+          if (st.size > 10000) {
+            // 内置页面的版本更高时（比如手动装了新更新包 / 完整版），用内置的
+            if (clean === 'index.html') {
+              const baseFile = path.resolve(RENDERER_DIR, clean);
+              try {
+                const bst = fs.statSync(baseFile);
+                if (bst.isFile() && bst.size > 10000) {
+                  const ovVer = updater.extractVersion(fs.readFileSync(overFile, 'utf8')) || '';
+                  const baseVer = updater.extractVersion(fs.readFileSync(baseFile, 'utf8')) || '';
+                  if (baseVer && ovVer && updater.compareVersion(baseVer, ovVer) > 0) return baseFile;
+                }
+              } catch (e2) {}
+            }
+            return overFile;
+          }
         } else {
           return overFile;
         }
